@@ -385,7 +385,7 @@ router.get('/student', auth('student'), async (req, res) => {
 
 // Add BigBlueButton integration endpoints (demo, not secure, for real use move logic to backend and secure it)
 const BBB_BASE_URL = 'https://demo.bigbluebutton.org/bigbluebutton/api/'; // Use the online BBB server API URL
-const BBB_SECRET = '8cd8ef52e8e101574e400365b55e11a6'; // Use the online BBB server secret
+const BBB_SECRET = 'secret'; // Use the online BBB server secret
 
 // Helper to create BBB checksum
 function bbbChecksum(query, action) {
