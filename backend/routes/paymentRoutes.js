@@ -4,7 +4,7 @@ const paymentController = require('../controllers/paymentController');
 const Payment = require('../models/Payment');
 const Course = require('../models/Course');
 const auth = require('../middleware/auth');
-const stripe = require('stripe')('pk_test_51RirIIQLAzloNWZ6nLYtlmuQQbG0ERVIIb7BBWhhuv1wwUHH1y4ZX25PJwQr5TFekhy4O3kO48nwrm0RTxx72ra4003ZSQTtg2');
+const stripe = require('stripe')('pk_test');
 
 // POST /api/payments/stripe
 router.post('/stripe', paymentController.createStripePayment);
@@ -45,7 +45,7 @@ router.get('/earnings', auth('teacher'), async (req, res) => {
 // GET /api/payments/stripe-key
 router.get('/stripe-key', (req, res) => {
   // Return the Stripe publishable key, NOT the secret key!
-  res.json({ publishableKey: 'pk_test_51RirIIQLAzloNWZ6nLYtlmuQQbG0ERVIIb7BBWhhuv1wwUHH1y4ZX25PJwQr5TFekhy4O3kO48nwrm0RTxx72ra4003ZSQTtg2' });
+  res.json({ publishableKey: 'pk_test_' });
 });
 
 module.exports = router;
