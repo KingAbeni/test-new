@@ -1,6 +1,6 @@
 const Payment = require('../models/Payment');
 const Course = require('../models/Course');
-const stripe = require('stripe')('sk_test'); // Replace with your Stripe secret key
+
 
 exports.createStripePayment = async (req, res) => {
   try {

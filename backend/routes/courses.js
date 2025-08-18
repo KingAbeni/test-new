@@ -4,7 +4,6 @@ const auth = require('../middleware/auth');
 const multer = require('multer');
 const path = require('path');
 const upload = multer({ dest: path.join(__dirname, '../uploads/') });
-const stripe = require('stripe')('sk..gfsdfgdf'); // Replace with your Stripe secret key
 const Payment = require('../models/Payment'); // Add this at the top with other requires
 const Teacher = require('../models/Teacher');
 const Student = require('../models/Student');
