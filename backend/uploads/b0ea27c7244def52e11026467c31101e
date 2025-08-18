@@ -1,0 +1,638 @@
+import React, { useState, useEffect } from 'react';
+import { Eye, EyeOff, User, Mail, Lock, BookOpen, GraduationCap, ArrowRight } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+
+const Auth = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const [isLogin, setIsLogin] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+  const [role, setRole] = useState('student');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+
+  // Form states
+  const [formData, setFormData] = useState({
+    email: '',
+    password: '',
+    name: '',
+    surname: '',
+    aboutMe: '',
+    currentPassword: ''
+  });
+
+  // Parse query params for mode only (not role)
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const mode = params.get('mode');
+    if (mode === 'login') setIsLogin(true);
+    if (mode === 'signup') setIsLogin(false);
+
+    // Get role from localStorage if available
+    const storedRole = localStorage.getItem('authRole');
+    if (storedRole === 'student' || storedRole === 'teacher') setRole(storedRole);
+  // eslint-disable-next-line
+  }, [location.search]);
+
+  // When role changes, update localStorage
+  useEffect(() => {
+    localStorage.setItem('authRole', role);
+  }, [role]);
+
+  // Check if user is already logged in
+  useEffect(() => {
+    const token = localStorage.getItem('authToken');
+    if (token) {
+      // Redirect to dashboard if already logged in
+      navigate('/dashboard', { replace: true });
+    }
+  }, [navigate]);
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+    // Clear error when user starts typing
+    if (error) setError('');
+  };
+
+  const validateForm = () => {
+    if (!formData.email || !formData.password) {
+      setError('Email and password are required');
+      return false;
+    }
+
+    if (!isLogin) {
+      if (!formData.name || !formData.surname) {
+        setError('Name and surname are required');
+        return false;
+      }
+      if (role === 'teacher' && !formData.aboutMe) {
+        setError('About me field is required for teachers');
+        return false;
+      }
+    }
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      setError('Please enter a valid email address');
+      return false;
+    }
+
+    // Password validation for signup
+    if (!isLogin) {
+      if (formData.password.length < 7) {
+        setError('Password must be at least 7 characters long');
+        return false;
+      }
+      if (!/[A-Z]/.test(formData.password)) {
+        setError('Password must contain at least one uppercase letter');
+        return false;
+      }
+      if (!/[^A-Za-z0-9]/.test(formData.password)) {
+        setError('Password must contain at least one special character');
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    
+    if (!validateForm()) return;
+
+    setLoading(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      const endpoint = isLogin ? `/Auth/login/${role}` : `/Auth/signup/${role}`;
+      const payload = isLogin 
+        ? { email: formData.email, password: formData.password }
+        : {
+            email: formData.email,
+            password: formData.password,
+            name: formData.name,
+            surname: formData.surname,
+            ...(role === 'teacher' && { aboutMe: formData.aboutMe })
+          };
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Something went wrong');
+      }
+
+      if (isLogin) {
+        // Store token and user info
+        localStorage.setItem('authToken', data.token);
+        localStorage.setItem('userName', data.name);
+        localStorage.setItem('userRole', data.role);
+        
+        setSuccess('Login successful! Redirecting...');
+        
+        // Redirect to dashboard after a short delay
+        setTimeout(() => {
+          window.location.href = '/dashboard';
+        }, 1500);
+      } else {
+        setSuccess('Registration successful! Please login to continue.');
+        // Switch to login form
+        setTimeout(() => {
+          setIsLogin(true);
+          setFormData({
+            email: formData.email, // Keep email for convenience
+            password: '',
+            name: '',
+            surname: '',
+            aboutMe: '',
+            currentPassword: ''
+          });
+        }, 2000);
+      }
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    // Validate email first
+    if (!formData.email) {
+      setError('Please enter your email address');
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      setError('Please enter a valid email address');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      const response = await fetch(`/auth/forgot-password/${role}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email: formData.email }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Something went wrong');
+      }
+
+      setSuccess('Password reset instructions sent to your email!');
+      
+      // Store email and role for reset page
+      localStorage.setItem('resetEmail', formData.email);
+      localStorage.setItem('resetRole', role);
+      
+      // Redirect to reset password page after a short delay
+      setTimeout(() => {
+        window.location.href = '/reset-password';
+      }, 2000);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleKeyPress = (e) => {
+    if (e.key === 'Enter') {
+      if (showForgotPassword) {
+        handleForgotPassword();
+      } else {
+        handleSubmit(e);
+      }
+    }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      email: '',
+      password: '',
+      name: '',
+      surname: '',
+      aboutMe: '',
+      currentPassword: ''
+    });
+    setError('');
+    setSuccess('');
+  };
+
+  const toggleMode = () => {
+    setIsLogin(!isLogin);
+    setShowForgotPassword(false);
+    resetForm();
+  };
+
+  const toggleForgotPassword = () => {
+    setShowForgotPassword(!showForgotPassword);
+    setError('');
+    setSuccess('');
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-6xl flex items-center justify-center gap-12">
+        {/* Left Side - Role Image */}
+        <div className="hidden lg:block flex-1 max-w-lg">
+          <div className="relative">
+            {/* Background decorative elements */}
+            <div className="absolute inset-0 bg-gradient-to-br from-blue-100 to-purple-100 rounded-3xl transform rotate-3 opacity-30"></div>
+            <div className="absolute inset-0 bg-gradient-to-br from-purple-100 to-blue-100 rounded-3xl transform -rotate-2 opacity-20"></div>
+            
+            {/* Main image container */}
+            <div className="relative bg-white rounded-3xl shadow-2xl overflow-hidden">
+              {role === 'student' ? (
+                <div className="p-8">
+                  {/* Student illustration */}
+                  <div className="w-full h-96 bg-gradient-to-br from-blue-400 to-blue-600 rounded-2xl flex items-center justify-center relative overflow-hidden">
+                    {/* Background pattern */}
+                    <div className="absolute inset-0 opacity-10">
+                      <div 
+                        className="w-full h-full" 
+                        style={{
+                          backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.4'%3E%3Ccircle cx='30' cy='30' r='4'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
+                        }}
+                      ></div>
+                    </div>
+                    
+                    {/* Student figure */}
+                    <div className="relative z-10 text-center">
+                      <div className="w-32 h-32 bg-white rounded-full mx-auto mb-6 flex items-center justify-center shadow-lg">
+                        <GraduationCap className="w-16 h-16 text-blue-600" />
+                      </div>
+                      <div className="text-white">
+                        <h3 className="text-2xl font-bold mb-2">Student Portal</h3>
+                        <p className="text-blue-100 text-lg">Learn, grow, and excel</p>
+                      </div>
+                    </div>
+                    
+                    {/* Floating elements */}
+                    <div className="absolute top-4 left-4 w-12 h-12 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
+                      <BookOpen className="w-6 h-6 text-white" />
+                    </div>
+                    <div className="absolute bottom-4 right-4 w-16 h-16 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
+                      <div className="text-white text-2xl">📚</div>
+                    </div>
+                    <div className="absolute top-1/2 left-4 w-8 h-8 bg-yellow-400 rounded-full flex items-center justify-center">
+                      <div className="text-white text-lg">⭐</div>
+                    </div>
+                  </div>
+                  
+                  {/* Additional content */}
+                  <div className="mt-6 text-center">
+                    <h4 className="text-xl font-semibold text-gray-800 mb-2">Join thousands of students</h4>
+                    <p className="text-gray-600">Access courses, track progress, and achieve your learning goals</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-8">
+                  {/* Teacher illustration */}
+                  <div className="w-full h-96 bg-gradient-to-br from-purple-400 to-purple-600 rounded-2xl flex items-center justify-center relative overflow-hidden">
+                    {/* Background pattern */}
+                    <div className="absolute inset-0 opacity-10">
+                      <div 
+                        className="w-full h-full" 
+                        style={{
+                          backgroundImage: `url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23ffffff' fill-opacity='0.4'%3E%3Cpath d='M20 20c0-5.5-4.5-10-10-10s-10 4.5-10 10 4.5 10 10 10 10-4.5 10-10zm10 0c0-5.5-4.5-10-10-10s-10 4.5-10 10 4.5 10 10 10 10-4.5 10-10z'/%3E%3C/g%3E%3C/svg%3E")`,
+                        }}
+                      ></div>
+                    </div>
+                    
+                    {/* Teacher figure */}
+                    <div className="relative z-10 text-center">
+                      <div className="w-32 h-32 bg-white rounded-full mx-auto mb-6 flex items-center justify-center shadow-lg">
+                        <User className="w-16 h-16 text-purple-600" />
+                      </div>
+                      <div className="text-white">
+                        <h3 className="text-2xl font-bold mb-2">Teacher Portal</h3>
+                        <p className="text-purple-100 text-lg">Inspire, educate, and mentor</p>
+                      </div>
+                    </div>
+                    
+                    {/* Floating elements */}
+                    <div className="absolute top-4 left-4 w-12 h-12 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
+                      <div className="text-white text-lg">📖</div>
+                    </div>
+                    <div className="absolute bottom-4 right-4 w-16 h-16 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
+                      <div className="text-white text-2xl">🎓</div>
+                    </div>
+                    <div className="absolute top-1/2 right-4 w-8 h-8 bg-yellow-400 rounded-full flex items-center justify-center">
+                      <div className="text-white text-lg">💡</div>
+                    </div>
+                    <div className="absolute bottom-1/4 left-4 w-10 h-10 bg-white bg-opacity-20 rounded-full flex items-center justify-center">
+                      <div className="text-white text-lg">✏️</div>
+                    </div>
+                  </div>
+                  
+                  {/* Additional content */}
+                  <div className="mt-6 text-center">
+                    <h4 className="text-xl font-semibold text-gray-800 mb-2">Empower your teaching</h4>
+                    <p className="text-gray-600">Create courses, manage students, and make a lasting impact</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Side - Form */}
+        <div className="w-full max-w-md">
+          {/* Header */}
+          <div className="text-center mb-8">
+            <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full mb-4">
+              <BookOpen className="w-8 h-8 text-white" />
+            </div>
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">
+              {showForgotPassword ? 'Reset Password' : isLogin ? 'Welcome Back' : 'Join Us'}
+            </h1>
+            <p className="text-gray-600">
+              {showForgotPassword 
+                ? 'Enter your email to receive reset instructions' 
+                : isLogin 
+                  ? 'Sign in to your account' 
+                  : 'Create your account to get started'
+              }
+            </p>
+          </div>
+
+          {/* Role Selection */}
+          {!showForgotPassword && (
+            <div className="mb-6">
+              <div className="flex bg-gray-100 rounded-lg p-1">
+                <button
+                  type="button"
+                  onClick={() => setRole('student')}
+                  className={`flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-md transition-all ${
+                    role === 'student'
+                      ? 'bg-white text-blue-600 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  <GraduationCap className="w-4 h-4" />
+                  Student
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRole('teacher')}
+                  className={`flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-md transition-all ${
+                    role === 'teacher'
+                      ? 'bg-white text-purple-600 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  <User className="w-4 h-4" />
+                  Teacher
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Form */}
+          <div className="bg-white rounded-xl shadow-lg p-8">
+            {/* Messages */}
+            {error && (
+              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                <p className="text-red-600 text-sm">{error}</p>
+              </div>
+            )}
+            
+            {success && (
+              <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+                <p className="text-green-600 text-sm">{success}</p>
+              </div>
+            )}
+
+            <div className="space-y-4">
+              {/* Name and Surname (Signup only) */}
+              {!isLogin && !showForgotPassword && (
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      First Name
+                    </label>
+                    <input
+                      type="text"
+                      name="name"
+                      value={formData.name}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="John"
+                      required={!isLogin}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Last Name
+                    </label>
+                    <input
+                      type="text"
+                      name="surname"
+                      value={formData.surname}
+                      onChange={handleInputChange}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="Doe"
+                      required={!isLogin}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Email */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Email
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                  <input
+                    type="email"
+                    name="email"
+                    value={formData.email}
+                    onChange={handleInputChange}
+                    onKeyPress={handleKeyPress}
+                    className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="Enter your email"
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Password */}
+              {!showForgotPassword && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      name="password"
+                      value={formData.password}
+                      onChange={handleInputChange}
+                      onKeyPress={handleKeyPress}
+                      className="w-full pl-10 pr-10 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="Enter your password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                    </button>
+                  </div>
+                  {!isLogin && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Min 7 chars, 1 uppercase, 1 special character
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* About Me (Teacher signup only) */}
+              {!isLogin && !showForgotPassword && role === 'teacher' && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    About Me
+                  </label>
+                  <textarea
+                    name="aboutMe"
+                    value={formData.aboutMe}
+                    onChange={handleInputChange}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                    rows="3"
+                    placeholder="Tell us about yourself and your teaching experience..."
+                    required
+                  />
+                </div>
+              )}
+
+              {/* Submit Button */}
+              {showForgotPassword ? (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleForgotPassword}
+                  className={`w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-medium transition-all ${
+                    loading
+                      ? 'bg-gray-400 cursor-not-allowed'
+                      : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                  }`}
+                >
+                  {loading ? (
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      Send Reset Instructions
+                      <ArrowRight className="w-5 h-5" />
+                    </>
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={loading}
+                  onClick={handleSubmit}
+                  className={`w-full flex items-center justify-center gap-2 py-3 px-4 rounded-lg font-medium transition-all ${
+                    loading
+                      ? 'bg-gray-400 cursor-not-allowed'
+                      : role === 'student'
+                      ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                      : 'bg-purple-600 hover:bg-purple-700 text-white'
+                  }`}
+                  style={{
+                    // Ensure button is always visible regardless of background
+                    background:
+                      loading
+                        ? undefined
+                        : role === 'teacher'
+                          ? 'linear-gradient(to right, #a78bfa, #7c3aed)' // purple gradient for teacher
+                          : undefined
+                  }}
+                >
+                  {loading ? (
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <>
+                      {isLogin ? 'Sign In' : 'Create Account'}
+                      <ArrowRight className="w-5 h-5" />
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+
+            {/* Forgot Password Link */}
+            {isLogin && !showForgotPassword && (
+              <div className="mt-4 text-center">
+                <button
+                  type="button"
+                  onClick={toggleForgotPassword}
+                  className="text-sm text-blue-600 hover:text-blue-700 font-medium"
+                >
+                  Forgot your password?
+                </button>
+              </div>
+            )}
+
+            {/* Toggle Mode */}
+            <div className="mt-6 text-center">
+              {showForgotPassword ? (
+                <button
+                  type="button"
+                  onClick={toggleForgotPassword}
+                  className="text-blue-600 hover:text-blue-700 font-medium"
+                >
+                  ← Back to Sign In
+                </button>
+              ) : (
+                <p className="text-gray-600">
+                  {isLogin ? "Don't have an account?" : "Already have an account?"}
+                  <button
+                    type="button"
+                    onClick={toggleMode}
+                    className="ml-1 text-blue-600 hover:text-blue-700 font-medium"
+                  >
+                    {isLogin ? 'Sign up' : 'Sign in'}
+                  </button>
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Auth;

@@ -1,0 +1,136 @@
+Delete profile picture
+DELETE http://localhost:5000/auth/:role/me/profile-picture
+Verify the Picture
+GET http://localhost:5000/courses/:courseId/profile
+Upload a Course Picture (URL Upload)
+POST http://localhost:5000/courses/:courseId/picture
+Upload a Course Picture (File Upload)
+POST http://localhost:5000/courses/:courseId/picture
+**********************************************************
+update password
+POST http://localhost:5000/auth/:me/me/password
+{
+  "currentPassword": "yourCurrentPassword",
+  "newPassword": "YourNewPassword@123"
+}
+**********************************************************
+Student Profile as Teacher
+GET http://localhost:5000/admin/students/:studentid/profile
+**********************************************************
+Student Profile
+GET http://localhost:5000/auth/student/me
+
+Teacher Profile as Student
+PUT http://localhost:5000/admin/teachers/:idstudent/profile
+
+teacher's profile
+GET http://localhost:5000/auth/teacher/me
+
+update profile teacher
+PUT http://localhost:5000/auth/teacher/me
+
+list live session
+GET http://localhost:5000/courses/:{courseId}/live-session
+
+Star live session Copy
+POST http://localhost:5000/courses/:{courseId}/live-session
+{
+  "url": "https://meet.jit.si/your-room" // or any video conference link
+}
+end live session
+DELETE http://localhost:5000/courses/:{courseId}/live-session
+{
+  "url": "https://meet.jit.si/your-room" // or any video conference link
+}
+Download material
+GET http://localhost:5000/courses/:{courseId}/materials/:{materialIdx}/download
+
+list Course material
+GET http://localhost:5000/courses/:courseId/materials
+file
+
+Upload Course Material (File)
+POST http://localhost:5000/courses/:courseId/materials
+
+View Teacher's Availability (Student only)
+GET http://localhost:5000/availability/teacher/:teacherId
+
+View Own Slots (Teacher only):
+GET http://localhost:5000/availability/me
+
+Create Availability (Teacher only):
+POST http://localhost:5000/availability
+{
+  "start": "2024-06-20T09:00:00.000Z",
+  "end": "2024-06-20T10:00:00.000Z"
+}
+
+Update Availability (Teacher only)
+PUT http://localhost:5000/availability/:slot_id
+{
+  "start": "2024-06-20T11:00:00.000Z",
+  "end": "2024-06-20T12:00:00.000Z"
+}
+
+payment
+POST http://localhost:5000/api/payments/stripe
+{
+  "student": "686e12f46113675f4eb4c238",
+  "course": "686e132f6113675f4eb4c23b",
+  "amount": 20,
+  "paymentMethodId": "pm_card_visa"
+}
+
+Delete course picture
+DELETE http://localhost:5000/courses/:<id>/picture
+
+Enroll in Course (as Student)
+POST  http://localhost:5000/courses/:course_id/enroll
+
+Delete a course
+DELETE http://localhost:5000/courses/:courseid
+
+Update course
+PUT http://localhost:5000/courses/:couseid
+{ 
+    //data to modify 
+}
+
+Course Profile
+GET http://localhost:5000/courses/:courseid/profile
+
+Create Course (as Teacher)
+POST http://localhost:5000/courses
+{
+  "name": "Test Course",
+  "description": "A simple test course",
+  "startDate": "2025-07-10",
+  "tags": ["business"],
+  "isFree": false,
+  "price": 20
+}
+Unenroll from course
+POST http://localhost:5000/courses/:courseid/unenroll
+
+Teacher Removes a Student from Their Course
+DELETE http://localhost:5000/courses/:courseId/students/:studentId
+
+search a teacher
+ GET http://localhost:5000/admin/teachers?name=john
+
+search a course
+GET http://localhost:5000/admin/teachers/search?name=john
+
+reset password
+
+POST http://localhost:5000/auth/reset-password/:id
+{
+  "token": "3ad862a954f5d5b38646f0198b31c824eac38a00",
+  "newPassword": ".Gabeni"
+}
+
+teacher get earning
+GET http://localhost:5000/api/earning
+
+list course
+GET http://localhost:5000/courses/
